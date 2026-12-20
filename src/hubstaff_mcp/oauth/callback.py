@@ -13,6 +13,7 @@ import binascii
 import json
 import time
 from html import escape
+from urllib.parse import urlparse
 
 import httpx
 from starlette.responses import HTMLResponse, RedirectResponse
@@ -85,13 +86,16 @@ async def _complete(
     return RedirectResponse(build_redirect(redirect_uri, params), status_code=302)
 
 
-def _consent_page(consent_id: str, client_name: str, scope: str) -> HTMLResponse:
+def _consent_page(consent_id: str, client_name: str, scope: str, redirect_uri: str) -> HTMLResponse:
     scopes_html = "".join(f"<li>{escape(s)}</li>" for s in scope.split())
     name = escape(client_name or "An application")
+    target = escape(urlparse(redirect_uri).hostname or redirect_uri)
     html = f"""<html><body>
     <h1>Authorize access</h1>
     <p><strong>{name}</strong> is requesting access to your Hubstaff data with:</p>
     <ul>{scopes_html}</ul>
+    <p>Access will be sent to <strong>{target}</strong>. The app's name is not verified:
+    approve only if you started this yourself and recognize that address.</p>
     <form method="post" action="/oauth/consent">
       <input type="hidden" name="consent_id" value="{escape(consent_id)}"/>
       <button type="submit" name="action" value="approve">Approve</button>
@@ -172,7 +176,7 @@ async def hubstaff_callback(request):
         client_name=(client or {}).get("client_name"),
         ttl_seconds=config.pending_auth_ttl_seconds,
     )
-    return _consent_page(consent_id, (client or {}).get("client_name"), scope)
+    return _consent_page(consent_id, (client or {}).get("client_name"), scope, pending["downstream_redirect_uri"])
 
 
 async def consent(request):

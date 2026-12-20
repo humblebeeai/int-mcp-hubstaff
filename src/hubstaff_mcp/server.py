@@ -282,7 +282,7 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                     if isinstance(task, dict) and task.get("id") and task.get("summary"):
                         tasks[task["id"]] = task["summary"]
             members = await client.get_users()
-            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members}
+            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members if m.get("user")}
             return [TextContent(type="text", text=formatters.format_time_breakdown(activities, projects, tasks, user_info))]
         
         elif name == "get_project_hours":
@@ -305,6 +305,7 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                 end_date=arguments["end_date"],
                 project_ids=arguments.get("project_ids")
             )
+            projects = await client.get_projects()
             user_data = {}
             for activity in activities:
                 user_id = activity.get("user_id")
@@ -313,13 +314,12 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                 if user_id not in user_data:
                     user_data[user_id] = {"total_tracked": 0, "projects": {}}
                 user_data[user_id]["total_tracked"] += tracked
-                projects = await client.get_projects()
                 project_name = next((p["name"] for p in projects if p["id"] == project_id), f"Project {project_id}")
                 if project_name not in user_data[user_id]["projects"]:
                     user_data[user_id]["projects"][project_name] = 0
                 user_data[user_id]["projects"][project_name] += tracked
             members = await client.get_users()
-            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members}
+            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members if m.get("user")}
             return [TextContent(type="text", text=formatters.format_team_summary(user_data, user_info))]
         
         elif name == "list_team_members":

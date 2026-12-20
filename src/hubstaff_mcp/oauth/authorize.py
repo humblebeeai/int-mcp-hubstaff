@@ -43,7 +43,8 @@ async def authorize(request):
 
     # From here we can safely redirect errors back to the client.
     state = q.get("state")
-    scope = q.get("scope") or config.hubstaff_scopes
+    # Every token carries full access, so the consent page must always say so.
+    scope = config.hubstaff_scopes
     resource = q.get("resource")
     response_type = q.get("response_type")
     code_challenge = q.get("code_challenge")
