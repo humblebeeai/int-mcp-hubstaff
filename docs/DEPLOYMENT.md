@@ -3,12 +3,12 @@
 **Target server:** `<server>`
 **Service URL:** `https://hubstaff.hbai.dev/mcp`
 
-## 1. Pull & build
+## 1. Get the code
 
 ```bash
 git clone git@github.com:humblebeeai/int-mcp-hubstaff.git
 cd int-mcp-hubstaff
-git checkout main   # after PR #4 merges
+git checkout main
 ```
 
 ## 1b. Register the Hubstaff OAuth app (one-time, REQUIRED)
@@ -65,8 +65,12 @@ sudo chown 1000:1000 data
 ## 4. Start the container
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d --no-build
 ```
+
+The image comes from Docker Hub (`humblebeeai/int-mcp-hubstaff`). To run local
+changes instead, use `docker compose up -d --build`.
 
 - Container `hubstaff-mcp-server`
 - Host port `25088` → container `8000`
@@ -100,6 +104,31 @@ login → consent → obtain a token → `tools/list` succeeds.
 - Forwards the `Authorization` header upstream
 - Sets `X-Forwarded-Proto: https` (the app trusts proxy headers)
 - SSE buffering off
+
+## Release a new version
+
+1. Set the new version in the `image:` line of `docker-compose.yml` and merge it
+   to `main`.
+2. Tag that commit on `main` and push the tag:
+
+   ```bash
+   git checkout main && git pull
+   git tag v0.1.1
+   git push origin v0.1.1
+   ```
+
+3. Wait for the "Docker image" workflow to finish. It runs the tests, checks that
+   the image starts, and publishes it to Docker Hub.
+4. On the server:
+
+   ```bash
+   git pull
+   docker compose pull
+   docker compose up -d --no-build
+   ```
+
+To roll back, put the previous version back in the `image:` line and repeat the
+`docker compose` commands in step 4.
 
 ## Health check
 
