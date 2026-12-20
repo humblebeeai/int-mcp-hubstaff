@@ -11,8 +11,8 @@ on:
 
 jobs:
   test:
-    name: Test
-    uses: ./.github/workflows/test.yml
+    name: Test and Build
+    uses: ./.github/workflows/test-build.yml
     permissions:
       contents: read
 
