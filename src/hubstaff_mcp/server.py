@@ -305,6 +305,7 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                 end_date=arguments["end_date"],
                 project_ids=arguments.get("project_ids")
             )
+            projects = await client.get_projects()
             user_data = {}
             for activity in activities:
                 user_id = activity.get("user_id")
@@ -313,7 +314,6 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                 if user_id not in user_data:
                     user_data[user_id] = {"total_tracked": 0, "projects": {}}
                 user_data[user_id]["total_tracked"] += tracked
-                projects = await client.get_projects()
                 project_name = next((p["name"] for p in projects if p["id"] == project_id), f"Project {project_id}")
                 if project_name not in user_data[user_id]["projects"]:
                     user_data[user_id]["projects"][project_name] = 0
