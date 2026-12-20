@@ -34,8 +34,8 @@ git pull --ff-only origin dev      # must include the PR #6 merge (ac1f8fa)
 
 ## 2. `.env` (staging)
 ```env
-HUBSTAFF_ORGANIZATION_ID=542238
-HUBSTAFF_TASKS_ORGANIZATION_ID=141872
+HUBSTAFF_ORGANIZATION_ID=<organization id>
+HUBSTAFF_TASKS_ORGANIZATION_ID=<tasks organization id>
 PORT=8000
 
 # OAuth broker — REQUIRED (reuse the existing Hubstaff app)
@@ -81,7 +81,7 @@ proxy layer:
 - `/mcp`
 
 Requirements:
-- Proxy `hubstaff.hbai.dev` → `prod-hbai-kr-s5-1080ti-tools:25088` (whole host).
+- Proxy `hubstaff.hbai.dev` → `<server>:25088` (whole host).
 - Forward the `Authorization` header upstream.
 - Set `X-Forwarded-Proto: https` (uvicorn runs with `--proxy-headers`).
 - Disable response buffering for SSE.

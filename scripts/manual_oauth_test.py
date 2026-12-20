@@ -110,6 +110,4 @@ st, txt = tget("/v1/organizations")
 print(f"[T1] GET /v1/organizations -> {st}: {txt[:600]}")   # reveals the REAL tasks org id(s)
 st, txt = tget("/v1/projects")
 print(f"[T2] GET /v1/projects -> {st}: {txt[:800]}")         # your Tasks projects (find INT: LumioHub)
-st, txt = tget("/v1/organizations/141872/projects?status=active")
-print(f"[T3] GET /v1/organizations/141872/projects -> {st}: {txt[:300]}")  # confirm the hardcoded id 403s
-print("\nTASKS PROBE DONE. Compare T1/T2 (should be 200) vs T3 (expected 403) to confirm the org-id bug.")
+print("\nTASKS PROBE DONE. T1 and T2 should both be 200.")
