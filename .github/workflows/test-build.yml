@@ -1,0 +1,39 @@
+name: Test and Build
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and build image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Run tests
+        run: |
+          python -m pip install -r requirements.txt pytest==9.2.0
+          PYTHONPATH=src python -m pytest tests -q
+      - name: Build image
+        run: docker build -t hubstaff-mcp:test .
+      - name: Check that the image starts
+        run: |
+          docker run -d --name smoke -p 8000:8000 \
+            -e HUBSTAFF_ORGANIZATION_ID=1 \
+            -e HUBSTAFF_CLIENT_ID=test \
+            -e HUBSTAFF_CLIENT_SECRET=test \
+            -e PUBLIC_BASE_URL=http://localhost:8000 \
+            hubstaff-mcp:test
+          if ! curl -fsS --retry 15 --retry-delay 1 --retry-all-errors http://localhost:8000/health; then
+            docker logs smoke
+            exit 1
+          fi
