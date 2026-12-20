@@ -5,16 +5,35 @@ from .config import config
 from .token_cache import get_access_token
 
 
+def _raise_with_body(response: httpx.Response) -> None:
+    """Raise including Hubstaff's error body so callers see the real reason.
+
+    ``httpx.raise_for_status()`` only reports the status code; Hubstaff puts the
+    actionable message (e.g. "project is integrated", wrong org) in the body.
+    """
+    if response.is_error:
+        try:
+            body = response.text[:800]
+        except Exception:
+            body = "<unreadable body>"
+        raise httpx.HTTPStatusError(
+            f"{response.status_code} {response.reason_phrase} for {response.request.url} :: {body}",
+            request=response.request,
+            response=response,
+        )
+
+
 class HubstaffClient:
     """Simple Hubstaff API client."""
 
-    def __init__(self):
+    def __init__(self, grant_id: str):
+        self.grant_id = grant_id
         self._default_user_id = None
         self._api_client = httpx.AsyncClient(base_url=config.base_url, timeout=30.0)
 
     async def _get_access_token(self) -> str:
         """Get valid access token."""
-        return await get_access_token()
+        return await get_access_token(self.grant_id)
 
     async def _get_headers(self) -> dict:
         """Get headers with authorization."""
@@ -25,7 +44,7 @@ class HubstaffClient:
         """Make GET request."""
         headers = await self._get_headers()
         response = await self._api_client.get(path, params=params, headers=headers)
-        response.raise_for_status()
+        _raise_with_body(response)
         return response.json()
 
     async def post(self, path: str, data: dict = None, json: dict = None) -> dict:
@@ -34,7 +53,7 @@ class HubstaffClient:
         response = await self._api_client.post(
             path, data=data, json=json, headers=headers
         )
-        response.raise_for_status()
+        _raise_with_body(response)
         return response.json()
 
     async def close(self):
@@ -132,6 +151,11 @@ class HubstaffClient:
 
         return data.get("tasks", [])
 
+    async def get_task(self, task_id: int) -> dict:
+        """Get one task by id, whatever its status (active or completed)."""
+        data = await self.get(f"/v2/tasks/{task_id}")
+        return data.get("task", {})
+
     async def create_task(
         self, project_id: int, title: str, assignee: int = None
     ) -> dict:
@@ -167,30 +191,59 @@ class HubstaffTasksClient:
     async def get(self, path: str, params: dict = None) -> dict:
         headers = await self._get_headers()
         response = await self._client.get(path, params=params, headers=headers)
-        response.raise_for_status()
+        _raise_with_body(response)
         return response.json()
 
     async def post(self, path: str, data: dict) -> dict:
         headers = await self._get_headers()
         response = await self._client.post(path, data=data, headers=headers)
-        response.raise_for_status()
+        _raise_with_body(response)
         return response.json()
 
     async def close(self):
         await self._client.aclose()
 
     async def get_projects(self, status: str = "all") -> list:
-        org_id = config.hubstaff_tasks_org_id or config.hubstaff_org_id
-        data = await self.get(f"/v1/organizations/{org_id}/projects?status={status}")
-        projects = data.get("projects", [])
-        return projects
+        # Use the org-less discovery endpoint ("all projects accessible to the
+        # current user") instead of /organizations/{id}/projects — the latter
+        # 403s when the configured tasks org id is wrong or the user isn't a
+        # member of it. Each project carries its own organization_id.
+        params = {} if status == "all" else {"status": status}
+        data = await self.get("/v1/projects", params=params)
+        return data.get("projects", [])
+
+    async def find_project_by_name(self, name: str) -> dict | None:
+        """Resolve a Tasks project by (case-insensitive) name.
+
+        Lets callers pass a human project name (or the name from the main-API
+        `list_projects`) instead of a Tasks-specific project id.
+        """
+        projects = await self.get_projects(status="active")
+        target = name.strip().lower()
+        for p in projects:
+            if (p.get("name") or "").strip().lower() == target:
+                return p
+        return None
 
     async def get_lists(self, project_id: int) -> list:
         data = await self.get(f"/v1/projects/{project_id}/lists")
         return data.get("lists", [])
 
+    async def resolve_org_id(self) -> int | None:
+        """Discover the current user's Tasks org id.
+
+        The configured HUBSTAFF_TASKS_ORGANIZATION_ID is unreliable (it 403s
+        with "not authorized" when the user isn't a member), so ask the Tasks
+        API which orgs this user actually belongs to.
+        """
+        data = await self.get("/v1/organizations")
+        orgs = data.get("organizations", [])
+        return orgs[0]["id"] if orgs else None
+
     async def get_members(self) -> list:
-        org_id = config.hubstaff_tasks_org_id or config.hubstaff_org_id
+        org_id = await self.resolve_org_id()
+        if not org_id:
+            return []
         data = await self.get(f"/v1/organizations/{org_id}/members")
         return data.get("members", [])
 
@@ -209,7 +262,8 @@ class HubstaffTasksClient:
         if due_on:
             form_data["task[due_on]"] = due_on
         if assignee_ids:
-            form_data["task[assigned_to_id]"] = str(assignee_ids[0]) if len(assignee_ids) == 1 else assignee_ids 
+            # The Tasks API expects an array: task[assignee_ids][]=<id>&...
+            form_data["task[assignee_ids][]"] = [str(a) for a in assignee_ids]
 
         headers = await self._get_headers()
         headers["Content-Type"] = "application/x-www-form-urlencoded"
@@ -217,6 +271,52 @@ class HubstaffTasksClient:
         response = await self._client.post(
             f"/v1/lists/{list_id}/tasks", data=form_data, headers=headers
         )
-        response.raise_for_status()
+        _raise_with_body(response)
         result = response.json()
         return result.get("task", {})
+
+    async def update_task(
+        self,
+        task_id: int,
+        subject: str = None,
+        description: str = None,
+        due_on: str = None,
+        assignee_ids: list = None,
+    ) -> dict:
+        """Update an existing task in Hubstaff Tasks.
+
+        Note: PATCH /v1/tasks/{id} accepts subject/description/due_on/
+        assignee_ids/label_ids/external_id — NOT list_id (you cannot move a task
+        between lists via this endpoint). Use complete_task() to mark done.
+        """
+        form_data = {}
+        if subject is not None:
+            form_data["task[subject]"] = subject
+        if description is not None:
+            form_data["task[description]"] = description
+        if due_on is not None:
+            form_data["task[due_on]"] = due_on
+        if assignee_ids is not None:
+            form_data["task[assignee_ids][]"] = [str(a) for a in assignee_ids]
+
+        if not form_data:
+            raise ValueError("No update fields provided")
+
+        headers = await self._get_headers()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+
+        response = await self._client.patch(
+            f"/v1/tasks/{task_id}", data=form_data, headers=headers
+        )
+        _raise_with_body(response)
+        result = response.json()
+        return result.get("task", {})
+
+    async def complete_task(self, task_id: int) -> dict:
+        """Mark a task complete (moves it to the Done list)."""
+        headers = await self._get_headers()
+        response = await self._client.patch(
+            f"/v1/tasks/{task_id}/complete", headers=headers
+        )
+        _raise_with_body(response)
+        return response.json().get("task", {})
