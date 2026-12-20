@@ -87,6 +87,21 @@ class HubstaffClient:
         )
         return data.get("projects", [])
 
+    async def _get_daily_activities(self, params: dict) -> list:
+        """Get all pages of daily activities (Hubstaff returns 100 rows by default)."""
+        params = {**params, "page_limit": 500}
+        activities = []
+        while True:
+            data = await self.get(
+                f"/v2/organizations/{config.hubstaff_org_id}/activities/daily",
+                params=params,
+            )
+            activities.extend(data.get("daily_activities", []))
+            next_id = (data.get("pagination") or {}).get("next_page_start_id")
+            if not next_id:
+                return activities
+            params["page_start_id"] = next_id
+
     async def get_time_breakdown(
         self, start_date: str, end_date: str, user_id: int, project_ids: list = None
     ) -> dict:
@@ -97,11 +112,7 @@ class HubstaffClient:
         if project_ids:
             params["project_ids[]"] = project_ids
 
-        data = await self.get(
-            f"/v2/organizations/{config.hubstaff_org_id}/activities/daily",
-            params=params,
-        )
-        return data.get("daily_activities", [])
+        return await self._get_daily_activities(params)
 
     async def get_project_hours(
         self, project_id: int, user_id: int, start_date: str, end_date: str
@@ -114,9 +125,7 @@ class HubstaffClient:
             "project_ids": str(project_id),
         }
 
-        data = await self.get(f"/v2/organizations/{config.hubstaff_org_id}/activities/daily", params=params)
-        data = data.get("daily_activities", [])
-        return data
+        return await self._get_daily_activities(params)
 
     async def get_team_time_summary(
         self, user_ids: list, start_date: str, end_date: str, project_ids: list = None
@@ -130,9 +139,7 @@ class HubstaffClient:
         if project_ids:
             params["project_ids"] = ",".join(map(str, project_ids))
 
-        data = await self.get(f"/v2/organizations/{config.hubstaff_org_id}/activities/daily", params=params)
-        data = data.get("daily_activities", [])
-        return data
+        return await self._get_daily_activities(params)
 
     async def get_tasks(
         self, project_id: int = None, assignee: int = None, status: str = "active"
