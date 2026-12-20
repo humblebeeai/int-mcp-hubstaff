@@ -107,19 +107,15 @@ login → consent → obtain a token → `tools/list` succeeds.
 
 ## Release a new version
 
-1. Set the new version in the `image:` line of `docker-compose.yml` and merge it
-   to `main`.
-2. Tag that commit on `main` and push the tag:
+1. Merge the changes to `main`.
+2. On GitHub, open **Actions → 1. Bump Version → Run workflow**, keep the branch
+   on `main`, and choose `patch`, `minor` or `major`.
 
-   ```bash
-   git checkout main && git pull
-   git tag v0.1.1
-   git push origin v0.1.1
-   ```
-
-3. Wait for the "Docker image" workflow to finish. It runs the tests, checks that
-   the image starts, and publishes it to Docker Hub.
-4. On the server:
+   It runs the tests, updates `VERSION.txt` and the `image:` line in
+   `docker-compose.yml`, and pushes a tag such as `v0.1.0-261220`. The next
+   workflows then publish the image to Docker Hub, create the GitHub release and
+   update `CHANGELOG.md`.
+3. On the server:
 
    ```bash
    git pull
@@ -127,8 +123,8 @@ login → consent → obtain a token → `tools/list` succeeds.
    docker compose up -d --no-build
    ```
 
-To roll back, put the previous version back in the `image:` line and repeat the
-`docker compose` commands in step 4.
+To roll back, check out the previous tag on the server and run the two
+`docker compose` commands again.
 
 ## Health check
 

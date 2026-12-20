@@ -1,6 +1,6 @@
 services:
   hubstaff-mcp:
-    image: humblebeeai/int-mcp-hubstaff:0.1.0
+    image: humblebeeai/int-mcp-hubstaff:0.0.0-261220
     build: .
     container_name: hubstaff-mcp-server
     ports:
