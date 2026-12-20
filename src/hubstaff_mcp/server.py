@@ -282,7 +282,7 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                     if isinstance(task, dict) and task.get("id") and task.get("summary"):
                         tasks[task["id"]] = task["summary"]
             members = await client.get_users()
-            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members}
+            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members if m.get("user")}
             return [TextContent(type="text", text=formatters.format_time_breakdown(activities, projects, tasks, user_info))]
         
         elif name == "get_project_hours":
@@ -319,7 +319,7 @@ async def call_tool(name: str, arguments: dict, grant_id: str) -> list[types.Tex
                     user_data[user_id]["projects"][project_name] = 0
                 user_data[user_id]["projects"][project_name] += tracked
             members = await client.get_users()
-            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members}
+            user_info = {m["user"]["id"]: f"{m['user'].get('first_name', '')} {m['user'].get('last_name', '')}".strip() for m in members if m.get("user")}
             return [TextContent(type="text", text=formatters.format_team_summary(user_data, user_info))]
         
         elif name == "list_team_members":
