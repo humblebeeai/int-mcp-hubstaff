@@ -1,6 +1,6 @@
 # Deploy: Hubstaff MCP Server (central deployment)
 
-**Target server:** `prod-hbai-kr-s5-1080ti-tools`
+**Target server:** `<server>`
 **Service URL:** `https://hubstaff.hbai.dev/mcp`
 
 ## 1. Pull & build
@@ -27,8 +27,8 @@ Register **one** Hubstaff OAuth app that every user is federated through:
 ## 2. Create `.env`
 
 ```env
-HUBSTAFF_ORGANIZATION_ID=542238
-HUBSTAFF_TASKS_ORGANIZATION_ID=141872
+HUBSTAFF_ORGANIZATION_ID=<organization id>
+HUBSTAFF_TASKS_ORGANIZATION_ID=<tasks organization id>
 PORT=8000
 
 # OAuth broker (zero-paste per-user login) — REQUIRED
@@ -89,10 +89,10 @@ Full OAuth login: connect the server URL from an MCP client (Claude / MCP
 Inspector). It should hit 401 → discover metadata → DCR → open the Hubstaff
 login → consent → obtain a token → `tools/list` succeeds.
 
-## 6. Nginx (already staged in `in.server-nginx`)
+## 6. Nginx
 
 - Config: `03.hbai.dev/hubstaff.hbai.dev.conf` (PR #32 → `prod`)
-- Reverse-proxies `hubstaff.hbai.dev` → `prod-hbai-kr-s5-1080ti-tools:25088`.
+- Reverse-proxies `hubstaff.hbai.dev` → `<server>:25088`.
   **Proxy the whole host**, not just `/mcp` — the OAuth endpoints
   (`/.well-known/*`, `/authorize`, `/token`, `/register`, `/revoke`,
   `/oauth/hubstaff/callback`, `/oauth/consent`) must all be reachable and
